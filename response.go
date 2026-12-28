@@ -290,8 +290,13 @@ func DecodeResponse(reader io.Reader) (*Response, error) {
 		return nil, err
 	}
 
-	// parse SGML headers before creating XML decoder
-	if !xmlVersion {
+	// Some banks export SGML starting directly at the root element.
+	// Default only these files to OFX 1.02, leaving partial headers invalid.
+	prefix, _ := r.Peek(len("<OFX>"))
+	if bytes.Equal(prefix, []byte("<OFX>")) {
+		xmlVersion = false
+		or.Version = OfxVersion102
+	} else if !xmlVersion {
 		if err := or.readSGMLHeaders(r); err != nil {
 			return nil, err
 		}

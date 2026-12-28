@@ -321,3 +321,22 @@ func TestErrInvalidErrOrNil(t *testing.T) {
 		t.Errorf("Expected ErrOrNil to return itself, found: %v", err)
 	}
 }
+
+func TestHeaderlessSGMLResponse(t *testing.T) {
+	const body = `<OFX><SIGNONMSGSRSV1><SONRS>
+<STATUS><CODE>0<SEVERITY>INFO</STATUS>
+<DTSERVER>20250101120000<LANGUAGE>ENG
+</SONRS></SIGNONMSGSRSV1></OFX>`
+	response, err := ParseResponse(bytes.NewBufferString(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Version != OfxVersion102 || response.Signon.Language != "ENG" {
+		t.Errorf("unexpected version or language: %v, %q", response.Version, response.Signon.Language)
+	}
+	checkResponseRoundTrip(t, response)
+
+	if _, err := DecodeResponse(bytes.NewBufferString("OFXHEADER:100\n" + body)); err == nil {
+		t.Error("accepted a partial SGML header")
+	}
+}
