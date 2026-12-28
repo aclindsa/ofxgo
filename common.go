@@ -361,6 +361,20 @@ type Currency struct {
 	CurSym  CurrSymbol `xml:"CURSYM"`  // ISO-4217 3-character currency identifier
 }
 
+// MarshalXML omits unset optional currencies. The XML encoder's omitempty
+// check does not omit struct values, so it would otherwise write CURSYM XXX.
+func (c Currency) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	if (start.Name.Local == "CURRENCY" || start.Name.Local == "ORIGCURRENCY") &&
+		c.XMLName == (xml.Name{}) && c.CurRate.Sign() == 0 && c.CurSym == (CurrSymbol{}) {
+		return nil
+	}
+	if start.Name.Local == "Currency" && c.XMLName.Local != "" {
+		start.Name = c.XMLName
+	}
+	type currency Currency
+	return e.EncodeElement(currency(c), start)
+}
+
 // Valid returns whether the Currency is valid according to the OFX spec
 func (c Currency) Valid() (bool, error) {
 	if c.CurRate.IsInt() && c.CurRate.Num().Int64() == 0 {
