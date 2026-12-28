@@ -1948,3 +1948,51 @@ func TestInvTransaction(t *testing.T) {
 		})
 	}
 }
+
+func TestOmitUnsetCurrencies(t *testing.T) {
+	for _, transaction := range []interface{}{
+		InvBuy{}, InvSell{}, Income{}, InvExpense{}, MarginInterest{},
+		Reinvest{}, RetOfCap{}, Split{}, PendingTransaction{},
+	} {
+		data, err := xml.Marshal(transaction)
+		if err != nil {
+			t.Errorf("%T: %v", transaction, err)
+			continue
+		}
+		if strings.Contains(string(data), "<CURRENCY>") || strings.Contains(string(data), "<ORIGCURRENCY>") {
+			t.Errorf("%T encoded an unset currency: %s", transaction, data)
+		}
+	}
+}
+
+func TestInvBuyCurrencies(t *testing.T) {
+	for _, tag := range []string{"CURRENCY", "ORIGCURRENCY"} {
+		element := "<" + tag + "><CURRATE>1</CURRATE><CURSYM>USD</CURSYM></" + tag + ">"
+		var buy InvBuy
+		if err := xml.Unmarshal([]byte("<INVBUY>"+element+"</INVBUY>"), &buy); err != nil {
+			t.Fatal(err)
+		}
+		data, err := xml.Marshal(buy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), element) || strings.Count(string(data), "<CURSYM>") != 1 {
+			t.Errorf("expected only %s, got %s", element, data)
+		}
+	}
+}
+
+func TestStandaloneCurrencyXMLName(t *testing.T) {
+	const element = "<ORIGCURRENCY><CURRATE>1</CURRATE><CURSYM>EUR</CURSYM></ORIGCURRENCY>"
+	var c Currency
+	if err := xml.Unmarshal([]byte(element), &c); err != nil {
+		t.Fatal(err)
+	}
+	data, err := xml.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != element {
+		t.Errorf("got %s, want %s", data, element)
+	}
+}
